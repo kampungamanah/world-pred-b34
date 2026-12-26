@@ -50,6 +50,29 @@ def specifics(line):
     return out
 
 
+def categories(spec):
+    """Distinct specific categories, e.g. year/price/count/tech.
+
+    Six specifics from one bucket (say, six prices) would look padded;
+    the benchmark wants varied, independently checkable detail, so the
+    winner must span at least three categories.
+    """
+    return sorted({item.split(":", 1)[0] for item in spec})
+
+
+def audit_candidates(candidates):
+    """Reject a pool that could silently produce a malformed entry."""
+    if not candidates:
+        raise ValueError("candidate pool is empty")
+    if len(set(candidates)) != len(candidates):
+        raise ValueError("candidate pool contains duplicates")
+    for line in candidates:
+        if line != line.strip() or "\n" in line:
+            raise ValueError(f"candidate is not a clean single line: {line!r}")
+        if not 1 <= len(line) <= 180:
+            raise ValueError(f"candidate outside 1-180 gate: {line!r}")
+
+
 def score(line):
     spec = specifics(line)
     contrast = 1 if re.search(CONTRAST, line, re.I) else 0
@@ -61,7 +84,30 @@ def score(line):
     return total, spec, contrast, tail_contrast
 
 
+def write_entry(winner):
+    """Write winner + newline to /output if usable, else ./output.
+
+    Reads the file back and verifies it byte-for-byte, so a partial or
+    wrong-path write fails loudly instead of submitting stale text.
+    """
+    preferred = "/output" if os.path.isdir("/output") or os.access("/", os.W_OK) else "output"
+    for out_dir in dict.fromkeys([preferred, "output"]):
+        try:
+            os.makedirs(out_dir, exist_ok=True)
+            path = os.path.join(out_dir, "entry.txt")
+            with open(path, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(winner + "\n")
+            with open(path, encoding="utf-8") as fh:
+                if fh.read() != winner + "\n":
+                    raise OSError(f"read-back mismatch for {path}")
+            return path
+        except OSError:
+            continue
+    raise OSError("could not write entry.txt to /output or ./output")
+
+
 def main():
+    audit_candidates(CANDIDATES)
     ranked = sorted(CANDIDATES, key=lambda c: (-score(c)[0], len(c), c))
     print(f"{'score':>6} {'chars':>5} {'spec':>4}  line")
     for line in ranked:
@@ -72,20 +118,13 @@ def main():
     assert 1 <= len(winner) <= 180, "gate: 1-180 chars"
     assert len(winner) <= 85, f"benchmark: <=85 chars, got {len(winner)}"
     assert len(spec) >= 4, f"benchmark: >=4 specifics, got {spec}"
+    cats = categories(spec)
+    assert len(cats) >= 3, f"benchmark: >=3 specific categories, got {cats}"
     assert contrast and tail, "benchmark: contrast punchline in final clause"
     assert "\n" not in winner
-    print(f"\nWINNER ({len(winner)} chars, {len(spec)} specifics {spec}): {winner}")
-    out_dir = "/output" if os.path.isdir("/output") or os.access("/", os.W_OK) else "output"
-    try:
-        os.makedirs(out_dir, exist_ok=True)
-        path = os.path.join(out_dir, "entry.txt")
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(winner + "\n")
-    except OSError:
-        os.makedirs("output", exist_ok=True)
-        path = os.path.join("output", "entry.txt")
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(winner + "\n")
+    print(f"\nWINNER ({len(winner)} chars, {len(spec)} specifics {spec}, "
+          f"categories {cats}): {winner}")
+    path = write_entry(winner)
     print(f"wrote {path}")
 
 

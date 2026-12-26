@@ -8,7 +8,7 @@
 
 ## How it works
 
-`main.py` (Python standard library only) holds 14 original candidate predictions and scores each in-program: +10 per dated/checkable specific found by regex (year, price, percent, counted items, named tech), +15 for a contrast word, +10 more when the contrast lands in the final clause, plus an economy bonus for shorter lines. It prints the full ranked table, asserts the winner is ≤85 characters with ≥4 specifics and a final-clause contrast (gate: 1–180 chars), then writes it to `/output/entry.txt` (falling back to `./output/entry.txt`).
+`main.py` (Python standard library only) holds 14 original candidate predictions and scores each in-program: +10 per dated/checkable specific found by regex (year, price, percent, counted items, named tech), +15 for a contrast word, +10 more when the contrast lands in the final clause, plus an economy bonus for shorter lines. It first audits the pool (no duplicates, every candidate a clean single line inside the 1–180 gate), prints the full ranked table, and asserts the winner is ≤85 characters with ≥4 specifics spanning ≥3 categories (this winner: count, price, tech, year) and a final-clause contrast. It then writes the winner to `/output/entry.txt` (falling back to `./output/entry.txt`) and reads the file back to verify it byte-for-byte before reporting success.
 
 ## Run
 
